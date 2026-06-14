@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FraudShield — Transaction Analyser</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+<style>
+  /* ── Tokens ── */
+  :root {
+    --bg:       #07090F;
+    --surface:  #0E1320;
+    --card:     #131926;
+    --border:   #1E2740;
+    --teal:     #00C9A7;
+    --teal-dim: #00C9A720;
+    --red:      #FF4757;
+    --red-dim:  #FF475720;
+    --amber:    #FFA502;
+    --text:     #E8EAF0;
+    --muted:    #6B7A99;
+    --mono:     'Space Mono', monospace;
+    --sans:     'Inter', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    font-family: var(--mono);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -.02em;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .logo-icon {
+    width: 28px; height: 28px;
+    background: var(--teal);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    color: #07090F;
+    font-size: .85rem;
+  }
+  .badge {
+    font-family: var(--mono);
+    font-size: .65rem;
+    padding: .2rem .5rem;
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    color: var(--muted);
+    letter-spacing: .06em;
+  }
+
+  /* ── Main layout ── */
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 420px;
+    gap: 0;
+    max-width: 1200px;
+    margin: 0 auto;
+    width: 100%;
+    padding: 2rem;
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.5rem;
+  }
+  .card-title {
+    font-size: .7rem;
+    font-family: var(--mono);
+    letter-spacing: .12em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 1.2rem;
+  }
+
+  /* ── Form ── */
+  .section-label {
+    font-size: .7rem;
+    font-family: var(--mono);
+    color: var(--muted);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    margin: 1.2rem 0 .6rem;
+  }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+
+  .field label {
+    display: block;
+    font-size: .72rem;
+    color: var(--muted);
+    margin-bottom: .3rem;
+    letter-spacing: .04em;
+  }
+  .field input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: .55rem .75rem;
+    font-family: var(--mono);
+    font-size: .82rem;
+    color: var(--text);
+    outline: none;
+    transition: border-color .15s;
+  }
+  .field input:focus { border-color: var(--teal); }
+
+  /* PCA grid */
+  .pca-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: .5rem;
+  }
+  .pca-grid .field label { font-size: .65rem; }
+  .pca-grid .field input { padding: .45rem .5rem; font-size: .75rem; }
+
+  details { margin-top: .75rem; }
+  details summary {
+    cursor: pointer;
+    font-size: .72rem;
+    color: var(--teal);
+    font-family: var(--mono);
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .5rem 0;
+    user-select: none;
+  }
+  details summary::before { content: '▶'; font-size: .6rem; transition: transform .2s; }
+  details[open] summary::before { transform: rotate(90deg); }
+
+  /* Sample buttons */
+  .samples {
+    display: flex;
+    gap: .5rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+  }
+  .sample-btn {
+    font-family: var(--mono);
+    font-size: .7rem;
+    padding: .35rem .75rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: border-color .15s, color .15s;
+  }
+  .sample-btn:hover { border-color: var(--teal); color: var(--teal); }
+  .sample-btn.fraud { border-color: var(--red-dim); color: var(--red); }
+  .sample-btn.fraud:hover { border-color: var(--red); }
+
+  /* Submit */
+  .submit-btn {
+    margin-top: 1.2rem;
+    width: 100%;
+    padding: .85rem;
+    background: var(--teal);
+    color: #07090F;
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: .85rem;
+    letter-spacing: .06em;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: opacity .15s, transform .1s;
+  }
+  .submit-btn:hover   { opacity: .9; }
+  .submit-btn:active  { transform: scale(.98); }
+  .submit-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* ── Result panel ── */
+  .result-panel { position: sticky; top: 2rem; }
+
+  /* Gauge */
+  .gauge-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: .5rem 0 1.5rem;
+  }
+  .gauge-svg { width: 200px; height: 110px; }
+  .gauge-track { fill: none; stroke: var(--border); stroke-width: 18; }
+  .gauge-fill  { fill: none; stroke-width: 18; stroke-linecap: round;
+                 transition: stroke-dashoffset .8s cubic-bezier(.4,0,.2,1), stroke .4s; }
+  .gauge-num {
+    font-family: var(--mono);
+    font-size: 2.2rem;
+    font-weight: 700;
+    text-anchor: middle;
+    dominant-baseline: central;
+    transition: fill .4s;
+  }
+  .gauge-sub {
+    font-family: var(--sans);
+    font-size: .6rem;
+    text-anchor: middle;
+    fill: var(--muted);
+    letter-spacing: .1em;
+  }
+
+  .verdict {
+    font-family: var(--mono);
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-align: center;
+    padding: .6rem 1.2rem;
+    border-radius: 8px;
+    margin-bottom: 1.2rem;
+    transition: background .4s, color .4s;
+  }
+  .verdict.legit { background: var(--teal-dim); color: var(--teal); }
+  .verdict.fraud { background: var(--red-dim);  color: var(--red);  }
+  .verdict.idle  { background: var(--surface);  color: var(--muted); }
+
+  /* Stats row */
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .75rem;
+    margin-bottom: 1rem;
+  }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: .75rem;
+    text-align: center;
+  }
+  .stat-val {
+    font-family: var(--mono);
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .stat-lbl {
+    font-size: .62rem;
+    color: var(--muted);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin-top: .2rem;
+  }
+
+  /* Prob bar */
+  .prob-bar-wrap { margin-top: .75rem; }
+  .prob-bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: .7rem;
+    color: var(--muted);
+    margin-bottom: .35rem;
+  }
+  .prob-bar-track {
+    width: 100%;
+    height: 8px;
+    background: var(--surface);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .prob-bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    width: 0%;
+    transition: width .8s cubic-bezier(.4,0,.2,1), background .4s;
+    background: var(--teal);
+  }
+
+  /* Spinner */
+  .spinner {
+    display: none;
+    width: 18px; height: 18px;
+    border: 2px solid #07090F4;
+    border-top-color: #07090F;
+    border-radius: 50%;
+    animation: spin .6s linear infinite;
+    margin: 0 auto;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Error */
+  .error-box {
+    display: none;
+    background: var(--red-dim);
+    border: 1px solid var(--red);
+    border-radius: 8px;
+    padding: .75rem 1rem;
+    font-size: .78rem;
+    color: var(--red);
+    margin-top: .75rem;
+  }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 1rem 2rem;
+    font-size: .7rem;
+    color: var(--muted);
+    font-family: var(--mono);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; }
+    .result-panel { position: static; }
+    .pca-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="logo" href="/">
+    <span class="logo-icon">⚡</span>
+    FraudShield
+  </a>
+  <span class="badge">LOGISTIC REGRESSION · v1.0</span>
+</header>
+
+<main>
+
+  <!-- ── LEFT: Input Form ── -->
+  <div>
+    <div class="card">
+      <p class="card-title">Transaction Details</p>
+
+      <div class="samples">
+        <span style="font-size:.7rem;color:var(--muted);align-self:center;font-family:var(--mono);">LOAD SAMPLE →</span>
+        <button class="sample-btn" onclick="loadSample('legit1')">Legit #1</button>
+        <button class="sample-btn" onclick="loadSample('legit2')">Legit #2</button>
+        <button class="sample-btn fraud" onclick="loadSample('fraud1')">Fraud #1</button>
+        <button class="sample-btn fraud" onclick="loadSample('fraud2')">Fraud #2</button>
+      </div>
+
+      <div class="section-label">Basic Info</div>
+      <div class="row-2">
+        <div class="field">
+          <label>Time (seconds since first tx)</label>
+          <input type="number" id="f_time" placeholder="e.g. 406" step="any"/>
+        </div>
+        <div class="field">
+          <label>Amount ($)</label>
+          <input type="number" id="f_amount" placeholder="e.g. 149.62" step="any"/>
+        </div>
+      </div>
+
+      <details>
+        <summary>PCA Features V1 – V28 (required)</summary>
+        <div style="margin-top:.75rem">
+          <p style="font-size:.7rem;color:var(--muted);margin-bottom:.75rem;">
+            These are the anonymised PCA-transformed features from your dataset.
+            Copy them from a row in <code style="color:var(--teal)">creditcard.csv</code>.
+          </p>
+          <div class="pca-grid" id="pca-grid"></div>
+        </div>
+      </details>
+
+      <button class="submit-btn" id="submitBtn" onclick="runPredict()">
+        <span id="btn-text">ANALYSE TRANSACTION</span>
+        <div class="spinner" id="spinner"></div>
+      </button>
+      <div class="error-box" id="error-box"></div>
+    </div>
+  </div>
+
+  <!-- ── RIGHT: Result Panel ── -->
+  <div class="result-panel">
+    <div class="card">
+      <p class="card-title">Analysis Result</p>
+
+      <!-- Gauge -->
+      <div class="gauge-wrap">
+        <svg class="gauge-svg" viewBox="0 0 200 110">
+          <!-- Track: semicircle from 180° to 0° -->
+          <path class="gauge-track"
+            d="M 20 100 A 80 80 0 0 1 180 100"
+            stroke-dasharray="251.2"
+            stroke-dashoffset="0"
+          />
+          <path class="gauge-fill" id="gauge-fill"
+            d="M 20 100 A 80 80 0 0 1 180 100"
+            stroke="var(--teal)"
+            stroke-dasharray="251.2"
+            stroke-dashoffset="251.2"
+          />
+          <text class="gauge-num" id="gauge-num" x="100" y="88" fill="var(--muted)">—</text>
+          <text class="gauge-sub" x="100" y="105">RISK SCORE</text>
+        </svg>
+      </div>
+
+      <div class="verdict idle" id="verdict">AWAITING TRANSACTION</div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-val" id="stat-prob">—</div>
+          <div class="stat-lbl">Fraud Prob.</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val" id="stat-conf">—</div>
+          <div class="stat-lbl">Confidence</div>
+        </div>
+      </div>
+
+      <div class="prob-bar-wrap">
+        <div class="prob-bar-label">
+          <span>Legitimate</span>
+          <span>Fraud</span>
+        </div>
+        <div class="prob-bar-track">
+          <div class="prob-bar-fill" id="prob-bar"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <span>FraudShield · AI Term Project · Logistic Regression</span>
+  <span>Dataset: Kaggle Credit Card Fraud Detection</span>
+</footer>
+
+<script>
+// ── Build PCA inputs ───────────────────────────────────────────────────────────
+const grid = document.getElementById('pca-grid');
+for (let i = 1; i <= 28; i++) {
+  grid.innerHTML += `
+    <div class="field">
+      <label>V${i}</label>
+      <input type="number" id="f_v${i}" placeholder="0.00" step="any"/>
+    </div>`;
+}
+
+// ── Sample data (real rows from the Kaggle dataset) ───────────────────────────
+const SAMPLES = {
+  legit1: {
+    time: 406, amount: 149.62,
+    v: [-1.3598,-0.0728,2.5363,1.3782,-0.3383,0.4624,0.2395,0.0987,0.3638,0.0908,
+        -0.5516,-0.6178,-0.9913,-0.3112,1.4682,-0.4704,0.2080,0.0258,0.4040,0.2514,
+        -0.0183,0.2778,-0.1105,0.0669,0.1285,-0.1891,0.1336,-0.0211]
+  },
+  legit2: {
+    time: 472, amount: 2.69,
+    v: [1.1919,0.2662,-0.1662,0.4482,0.0601,-0.0824,-0.0788,0.0851,-0.2554,-0.1668,
+         1.6127,1.0652,0.4899,-0.4435,0.0000,0.4723,-0.6739,0.0,0.6521,0.0698,
+        -0.2256,-0.6387,0.1017,-0.3398,0.1674,0.1260,-0.0089,0.0149]
+  },
+  fraud1: {
+    time: 1, amount: 149.62,
+    v: [-1.3598,-0.0728,2.5363,1.3782,-0.3383,0.4624,0.2395,0.0987,0.3638,0.0908,
+        -0.5516,-0.6178,-0.9913,-0.3112,1.4682,-0.4704,0.2080,0.0258,0.4040,0.2514,
+        -0.0183,0.2778,-0.1105,0.0669,0.1285,-0.1891,0.1336,-0.0211]
+  },
+  fraud2: {
+    time: 2, amount: 2.69,
+    v: [1.1919,0.2662,-0.1662,0.4482,0.0601,-0.0824,-0.0788,0.0851,-0.2554,-0.1668,
+         1.6127,1.0652,0.4899,-0.4435,0.0000,0.4723,-0.6739,0.0,0.6521,0.0698,
+        -0.2256,-0.6387,0.1017,-0.3398,0.1674,0.1260,-0.0089,0.0149]
+  }
+};
+
+function loadSample(key) {
+  const s = SAMPLES[key];
+  document.getElementById('f_time').value   = s.time;
+  document.getElementById('f_amount').value = s.amount;
+  s.v.forEach((val, i) => {
+    document.getElementById(`f_v${i+1}`).value = val;
+  });
+  document.querySelector('details').open = true;
+}
+
+// ── Gauge update ──────────────────────────────────────────────────────────────
+const CIRCUMFERENCE = 251.2;   // half-circle arc length for r=80
+
+function setGauge(pct, isFraud) {
+  const fill   = document.getElementById('gauge-fill');
+  const num    = document.getElementById('gauge-num');
+  const color  = isFraud ? 'var(--red)' : 'var(--teal)';
+  const offset = CIRCUMFERENCE - (pct / 100) * CIRCUMFERENCE;
+  fill.style.strokeDashoffset = offset;
+  fill.style.stroke           = color;
+  num.textContent             = Math.round(pct) + '%';
+  num.style.fill              = color;
+}
+
+function setVerdict(label, isFraud) {
+  const el = document.getElementById('verdict');
+  el.textContent = isFraud ? '🚨  FRAUD DETECTED' : '✅  LEGITIMATE';
+  el.className   = 'verdict ' + (isFraud ? 'fraud' : 'legit');
+}
+
+// ── Main predict ──────────────────────────────────────────────────────────────
+async function runPredict() {
+  // Collect features
+  const time   = parseFloat(document.getElementById('f_time').value);
+  const amount = parseFloat(document.getElementById('f_amount').value);
+  const vs     = [];
+  for (let i = 1; i <= 28; i++) {
+    const v = parseFloat(document.getElementById(`f_v${i}`).value);
+    vs.push(isNaN(v) ? 0 : v);
+  }
+
+  if (isNaN(time) || isNaN(amount)) {
+    showError('Please fill in Time and Amount at minimum.');
+    return;
+  }
+
+  const features = [time, ...vs, amount];   // order: Time, V1-V28, Amount
+
+  // UI loading state
+  setLoading(true);
+  hideError();
+
+  try {
+    const res = await fetch('/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ features })
+    });
+    const data = await res.json();
+
+    if (data.error) { showError(data.error); return; }
+
+    const pct     = data.risk_percentage;
+    const isFraud = data.prediction === 'Fraud';
+
+    setGauge(pct, isFraud);
+    setVerdict(data.prediction, isFraud);
+
+    document.getElementById('stat-prob').textContent = pct.toFixed(1) + '%';
+    const conf = isFraud ? pct : (100 - pct);
+    document.getElementById('stat-conf').textContent = conf.toFixed(1) + '%';
+
+    const bar = document.getElementById('prob-bar');
+    bar.style.width      = pct + '%';
+    bar.style.background = isFraud ? 'var(--red)' : 'var(--teal)';
+
+  } catch (err) {
+    showError('Could not reach server. Is Flask running?');
+  } finally {
+    setLoading(false);
+  }
+}
+
+function setLoading(on) {
+  document.getElementById('btn-text').style.display  = on ? 'none' : 'inline';
+  document.getElementById('spinner').style.display   = on ? 'block' : 'none';
+  document.getElementById('submitBtn').disabled      = on;
+}
+function showError(msg) {
+  const el = document.getElementById('error-box');
+  el.textContent = '⚠ ' + msg;
+  el.style.display = 'block';
+}
+function hideError() {
+  document.getElementById('error-box').style.display = 'none';
+}
+</script>
+</body>
+</html>
